@@ -2,7 +2,8 @@
 
 Backend de **Lylo-Talk** (enregistrement, transcription, traduction en direct et sauvegardes), appelé par le front `sdp-dashboard` via `VITE_LYLO_TALK_API_URL`.
 
-- Express + TypeScript, base MySQL dédiée (`lylo_talk`), migrations SQL (`migrations/`) appliquées au démarrage.
+- Express + TypeScript, base PostgreSQL dédiée (`DATABASE_URL`), migrations SQL (`migrations/`) appliquées au démarrage.
+- Recherche plein texte en français, insensible aux accents : `GET /lylo-talk/saved?q=…` (titre, résumé, transcription, traduction).
 - Identité : jeton de session SDP (`AUTH_TOKEN_SECRET` partagé) ou header `x-user-email` pendant la transition ; utilisateur actif et accès au projet `lylo-talk` vérifiés par l'API interne de sdp-dashboard (`DASHBOARD_API_URL`, `INTERNAL_API_KEY`).
 - IA via OpenRouter (`OPENROUTER_API_KEY`) : transcription et voix Fish Audio, résumé, traduction.
 
@@ -11,7 +12,7 @@ Backend de **Lylo-Talk** (enregistrement, transcription, traduction en direct et
 | Route | Rôle |
 |---|---|
 | `GET/POST/PATCH/DELETE /lylo-talk/folders` | Dossiers de l'utilisateur |
-| `GET/POST/PATCH/DELETE /lylo-talk/saved` | Sauvegardes (texte, traduction, résumé) |
+| `GET/POST/PATCH/DELETE /lylo-talk/saved` | Sauvegardes (texte, traduction, résumé) ; `?q=` pour chercher |
 | `POST /lylo-talk/summary` | Résumé IA (résumé, décisions, actions) |
 | `POST /lylo-talk/speak` | Voix naturelle (MP3) |
 | `POST /lylo-talk/transcribe` | Transcription d'un morceau WAV (Fish Audio) |
@@ -24,10 +25,20 @@ cp .env.example .env.local   # renseigner INTERNAL_API_KEY, AUTH_TOKEN_SECRET, O
 docker compose -f docker-compose.local.yml up -d
 ```
 
-Backend sur http://localhost:3004, MySQL sur 3312. Le back SDP local (port 3001) doit tourner pour vérifier l'identité.
+Backend sur http://localhost:3004, Postgres sur 5434 (dev/dev, base `lylo_talk`). Le back SDP local (port 3001) doit tourner pour vérifier l'identité.
 
 Tests : `docker exec lylo-talk-back npm test`.
 
 ## Production (Railway)
 
-Build `npm run build`, démarrage `npm start`. Variables : voir `.env.example`.
+Service `lylo-talk-back` (projet `sdp-dashboard`), base `BDD LYLO-TALK` (Postgres 18).
+Build `npm run build`, démarrage `npm start`, healthcheck `/health`. Variables : voir `.env.example`
+(`DATABASE_URL=${{BDD LYLO-TALK.DATABASE_URL}}`, clés en référence à `SDP DASHBOARD BACK`).
+
+### Reprise des anciennes données (tables `lylo_talk_*` du MySQL de SDP)
+
+Une seule fois, base cible vide (le script refuse sinon), mêmes `user_id` :
+
+```sh
+MYSQL_URL='mysql://…/railway' DATABASE_URL='postgresql://…' npm run import:mysql
+```

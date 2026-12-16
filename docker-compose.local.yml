@@ -1,24 +1,23 @@
-# Projet local lylo-talk : backend Express (lylo-talk-back) + sa base MySQL (lylo_talk).
+# Projet local lylo-talk : backend Express (lylo-talk-back) + sa base Postgres (lylo_talk).
 #   docker compose -f docker-compose.local.yml up -d
-# Hôte : backend sur 3004, MySQL sur 3312 (dev/dev, root/root). Migrations au démarrage.
+# Hôte : backend sur 3004, Postgres sur 5434 (dev/dev). Migrations au démarrage.
 # Identité vérifiée par le back SDP local (sdp-dashboard/server, port 3001) : le lancer aussi.
 name: lylo-talk
 services:
   db:
-    image: mysql:8.4
+    image: postgres:18
     container_name: lylo-talk-db
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: root
-      MYSQL_DATABASE: lylo_talk
-      MYSQL_USER: dev
-      MYSQL_PASSWORD: dev
+      POSTGRES_DB: lylo_talk
+      POSTGRES_USER: dev
+      POSTGRES_PASSWORD: dev
     ports:
-      - "3312:3306"
+      - "5434:5432"
     volumes:
-      - db_data:/var/lib/mysql
+      - pg_data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      test: ["CMD", "pg_isready", "-U", "dev", "-d", "lylo_talk"]
       interval: 5s
       timeout: 5s
       retries: 30
@@ -39,17 +38,12 @@ services:
     environment:
       # Prioritaires sur .env (dotenv n'écrase pas) → jamais la prod.
       PORT: "3004"
-      DB_HOST: db
-      DB_PORT: "3306"
-      DB_USER: dev
-      DB_PASSWORD: dev
-      DB_NAME: lylo_talk
-      DB_ALLOW_PUBLIC_KEY_RETRIEVAL: "true"
+      DATABASE_URL: postgresql://dev:dev@db:5432/lylo_talk
       DASHBOARD_API_URL: http://host.docker.internal:3001
     volumes:
       - .:/app
       - server_node_modules:/app/node_modules
 
 volumes:
-  db_data:
+  pg_data:
   server_node_modules:

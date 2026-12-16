@@ -1,17 +1,17 @@
-import mysql from 'mysql2/promise'
+import pg from 'pg'
 
-export const pool = mysql.createPool({
-  host: process.env.DB_HOST || 'localhost',
-  port: Number(process.env.DB_PORT) || 3306,
-  user: process.env.DB_USER || 'root',
-  password: process.env.DB_PASSWORD || '',
-  database: process.env.DB_NAME || 'lylo_talk',
-  // Sans TLS, MySQL 8 envoie sa clé publique pour le mot de passe : à n'autoriser que sur un
-  // réseau sûr (Docker local, réseau privé Railway) — DB_ALLOW_PUBLIC_KEY_RETRIEVAL=true.
-  allowPublicKeyRetrieval: process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL === 'true',
-  waitForConnections: true,
-  connectionLimit: 10,
-  queueLimit: 0,
+// Base Postgres de Lylo-Talk. DATABASE_URL : référence Railway en prod, Docker en local.
+// DATABASE_SSL=true seulement pour une URL publique (le réseau privé Railway n'en a pas besoin).
+export const pool = new pg.Pool({
+  connectionString: process.env.DATABASE_URL || 'postgresql://dev:dev@localhost:5434/lylo_talk',
+  ssl: process.env.DATABASE_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
+  max: 10,
 })
 
-export default pool
+/** Exécute une requête paramétrée ($1, $2…) et renvoie ses lignes. */
+export async function query<T = any>(sql: string, params: unknown[] = []): Promise<T[]> {
+  const { rows } = await pool.query(sql, params)
+  return rows as T[]
+}
+
+export default { query }
