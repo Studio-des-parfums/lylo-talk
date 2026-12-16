@@ -1,6 +1,9 @@
 import { Router, Request, Response } from 'express'
 import { query } from '../db.js'
 import { normalizeSummary } from '../services/lyloTalkSummary.js'
+import { scheduleIndex } from '../services/semanticIndex.js'
+import { normalizeFilters, parseSearch } from '../services/searchQuery.js'
+import { searchSaved } from '../services/semanticSearch.js'
 
 // Dossiers et sauvegardes de chaque utilisateur (il ne voit que les siens).
 
@@ -98,6 +101,17 @@ router.get('/lylo-talk/saved', handle(async (req, res) => {
   res.json(rows)
 }))
 
+// Recherche en langage naturel. { q } : analysée en filtres (sujet, personnes, période) ;
+// { q, filters } : q affine les filtres déjà posés ; { filters } seul : étiquette retirée, sans IA.
+// fast : aperçu pendant la frappe, analyse locale seulement (jamais le modèle, trop lent).
+router.post('/lylo-talk/saved/search', handle(async (req, res) => {
+  const q = typeof req.body?.q === 'string' ? req.body.q.trim().slice(0, MAX_QUERY) : ''
+  const previous = normalizeFilters(req.body?.filters)
+  const filters = q ? await parseSearch(q, previous, { useModel: req.body?.fast !== true }) : previous
+  const results = filters.topic || filters.people.length || filters.from || filters.to ? await searchSaved(userId(req), filters) : []
+  res.json({ filters, results })
+}))
+
 router.get('/lylo-talk/saved/:id', handle(async (req, res) => {
   const [row] = await query(`SELECT ${SAVED_COLUMNS}, text, translation, summary FROM lylo_talk_saved WHERE id = $1 AND user_id = $2`, [Number(req.params.id), userId(req)])
   if (!row) {
@@ -132,6 +146,7 @@ router.post('/lylo-talk/saved', handle(async (req, res) => {
       lang(b.sourceLang), lang(b.targetLang), typeof b.meName === 'string' ? b.meName.slice(0, 120) : null,
       recordedAt, Math.max(0, Math.round(Number(b.durationSec) || 0))],
   )
+  scheduleIndex(r.id)
   res.status(201).json({ id: r.id })
 }))
 
@@ -162,6 +177,8 @@ router.patch('/lylo-talk/saved/:id', handle(async (req, res) => {
     }
     await query('UPDATE lylo_talk_saved SET folder_id = $1 WHERE id = $2 AND user_id = $3', [folderId, id, uid])
   }
+  // Recalcule les passages si le contenu a changé (sans effet pour un simple déplacement).
+  scheduleIndex(id)
   res.json({ ok: true })
 }))
 

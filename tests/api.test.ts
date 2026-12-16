@@ -93,3 +93,22 @@ describe('traduction', () => {
     await asAlice(request(app).post('/api/lylo-talk/translate').send({ text: 'Bonjour', source: 'fr', target: 'en' })).expect(502)
   })
 })
+
+describe('recherche en langage naturel', () => {
+  it('sans IA disponible : analyse locale puis recherche limitée à l\'utilisateur', async () => {
+    const key = process.env.OPENROUTER_API_KEY
+    delete process.env.OPENROUTER_API_KEY
+    query.mockResolvedValue([{ id: 3, name: 'Point pharmacie' }])
+    const res = await asAlice(request(app).post('/api/lylo-talk/saved/search').send({ q: 'une conversation avec Kilian qui parle de pharmacie' })).expect(200)
+    process.env.OPENROUTER_API_KEY = key
+    expect(res.body.filters).toEqual({ topic: 'pharmacie', people: ['Kilian'], from: null, to: null })
+    expect(res.body.results).toEqual([{ id: 3, name: 'Point pharmacie' }])
+    expect(query.mock.calls[0][1][0]).toBe(ALICE.id)
+  })
+
+  it('étiquette retirée : filtres seuls, aucun filtre → aucun résultat ni requête', async () => {
+    const res = await asAlice(request(app).post('/api/lylo-talk/saved/search').send({ filters: { topic: null, people: [] } })).expect(200)
+    expect(res.body).toEqual({ filters: { topic: null, people: [], from: null, to: null }, results: [] })
+    expect(query).not.toHaveBeenCalled()
+  })
+})

@@ -1,6 +1,7 @@
 import 'dotenv/config'
 import { app } from './app.js'
 import { runMigrations } from './migrate.js'
+import { startSemanticSync } from './services/semanticIndex.js'
 
 const PORT = Number(process.env.PORT) || 3004
 
@@ -8,4 +9,6 @@ const PORT = Number(process.env.PORT) || 3004
 await runMigrations()
 app.listen(PORT, () => {
   console.log(`lylo-talk-back running on http://localhost:${PORT}`)
+  // Vecteurs des sauvegardes pas encore indexées (en arrière-plan).
+  startSemanticSync()
 })

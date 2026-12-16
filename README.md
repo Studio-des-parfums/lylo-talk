@@ -4,6 +4,7 @@ Backend de **Lylo-Talk** (enregistrement, transcription, traduction en direct et
 
 - Express + TypeScript, base PostgreSQL dédiée (`DATABASE_URL`), migrations SQL (`migrations/`) appliquées au démarrage.
 - Recherche plein texte en français, insensible aux accents : `GET /lylo-talk/saved?q=…` (titre, résumé, transcription, traduction).
+- Recherche en langage naturel : `POST /lylo-talk/saved/search` `{ q, filters? }` → `{ filters, results }`. La demande (« une conversation avec Kilian qui parle de pharmacie ») devient des filtres : sujet cherché par le sens (pgvector, passages de ~1–2 min vectorisés via OpenRouter), personnes et période filtrées exactement. `filters` permet d'affiner ou de retirer un filtre. Index recalculé à chaque sauvegarde, rattrapé au démarrage et toutes les 15 min.
 - Identité : jeton de session SDP (`AUTH_TOKEN_SECRET` partagé) ou header `x-user-email` pendant la transition ; utilisateur actif et accès au projet `lylo-talk` vérifiés par l'API interne de sdp-dashboard (`DASHBOARD_API_URL`, `INTERNAL_API_KEY`).
 - IA via OpenRouter (`OPENROUTER_API_KEY`) : transcription et voix Fish Audio, résumé, traduction.
 

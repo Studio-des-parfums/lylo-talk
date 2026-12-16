@@ -5,7 +5,8 @@
 name: lylo-talk
 services:
   db:
-    image: postgres:18
+    # Postgres 18 + pgvector (recherche par le sens), comme le service Railway.
+    image: pgvector/pgvector:pg18
     container_name: lylo-talk-db
     restart: unless-stopped
     environment:
