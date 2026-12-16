@@ -7,9 +7,9 @@ const users = vi.hoisted(() => ({
   hasLyloTalkAccess: vi.fn(),
 }))
 vi.mock('../src/services/sdpUsers.js', () => users)
-// Aucune requête MySQL réelle.
+// Aucune requête Postgres réelle : query() renvoie directement les lignes.
 const query = vi.hoisted(() => vi.fn())
-vi.mock('../src/db.js', () => ({ default: { query }, pool: { query } }))
+vi.mock('../src/db.js', () => ({ default: { query }, query, pool: {} }))
 const ai = vi.hoisted(() => ({ translateText: vi.fn() }))
 vi.mock('../src/services/translation.js', async (orig) => ({ ...(await orig<object>()), translateText: ai.translateText }))
 
@@ -49,7 +49,7 @@ describe('accès', () => {
 
 describe('sauvegardes', () => {
   it('ne lit que les dossiers de l\'utilisateur', async () => {
-    query.mockResolvedValue([[{ id: 1, parentId: null, name: 'Clients' }], []])
+    query.mockResolvedValue([{ id: 1, parentId: null, name: 'Clients' }])
     const res = await asAlice(request(app).get('/api/lylo-talk/folders')).expect(200)
     expect(res.body).toEqual([{ id: 1, parentId: null, name: 'Clients' }])
     expect(query.mock.calls[0][1]).toEqual([ALICE.id])
@@ -59,8 +59,24 @@ describe('sauvegardes', () => {
     expect(query).not.toHaveBeenCalled()
   })
   it('refuse de ranger dans le dossier d\'un autre', async () => {
-    query.mockResolvedValueOnce([[], []]) // dossier 99 introuvable pour Alice
+    query.mockResolvedValueOnce([]) // dossier 99 introuvable pour Alice
     await asAlice(request(app).post('/api/lylo-talk/saved').send({ name: 'Réunion', text: 'Bonjour', folderId: 99 })).expect(404)
+  })
+})
+
+describe('recherche', () => {
+  it('sans q : liste simple, sans recherche plein texte', async () => {
+    query.mockResolvedValue([])
+    await asAlice(request(app).get('/api/lylo-talk/saved')).expect(200)
+    expect(query.mock.calls[0][0]).not.toContain('tsquery')
+    expect(query.mock.calls[0][1]).toEqual([ALICE.id])
+  })
+  it('avec q : recherche limitée à l\'utilisateur, requête paramétrée', async () => {
+    query.mockResolvedValue([{ id: 3, name: 'Réunion', excerpt: '… le ⟦prix⟧ du flacon …' }])
+    const res = await asAlice(request(app).get('/api/lylo-talk/saved').query({ q: "prix'; DROP TABLE x" })).expect(200)
+    expect(res.body[0].excerpt).toContain('⟦prix⟧')
+    expect(query.mock.calls[0][0]).toContain('websearch_to_tsquery')
+    expect(query.mock.calls[0][1]).toEqual([ALICE.id, "prix'; DROP TABLE x"])
   })
 })
 
