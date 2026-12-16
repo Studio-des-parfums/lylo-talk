@@ -3,6 +3,7 @@
 Backend de **Lylo-Talk** (enregistrement, transcription, traduction en direct et sauvegardes), appelé par le front `sdp-dashboard` via `VITE_LYLO_TALK_API_URL`.
 
 - Express + TypeScript, base PostgreSQL dédiée (`DATABASE_URL`), migrations SQL (`migrations/`) appliquées au démarrage.
+- Transcription : Deepgram Nova-3 si `DEEPGRAM_API_KEY` est renseignée (intervenants séparés), sinon Fish gratuit via OpenRouter ; Fish prend aussi le relais si Deepgram échoue. `TRANSCRIBE_PROVIDER=fish` pour forcer Fish.
 - Recherche plein texte en français, insensible aux accents : `GET /lylo-talk/saved?q=…` (titre, résumé, transcription, traduction).
 - Recherche en langage naturel : `POST /lylo-talk/saved/search` `{ q, filters? }` → `{ filters, results }`. La demande (« une conversation avec Kilian qui parle de pharmacie ») devient des filtres : sujet cherché par le sens (pgvector, passages de ~1–2 min vectorisés via OpenRouter), personnes et période filtrées exactement. `filters` permet d'affiner ou de retirer un filtre. Index recalculé à chaque sauvegarde, rattrapé au démarrage et toutes les 15 min.
 - Identité : jeton de session SDP (`AUTH_TOKEN_SECRET` partagé) ou header `x-user-email` pendant la transition ; utilisateur actif et accès au projet `lylo-talk` vérifiés par l'API interne de sdp-dashboard (`DASHBOARD_API_URL`, `INTERNAL_API_KEY`).

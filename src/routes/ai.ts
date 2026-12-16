@@ -2,10 +2,10 @@ import { Router, Request, Response } from 'express'
 import multer from 'multer'
 import { summarizeTalk } from '../services/lyloTalkSummary.js'
 import { synthesizeSpeech } from '../services/fishSpeech.js'
-import { transcribeWithFish } from '../services/fishTranscription.js'
+import { transcribe } from '../services/transcription.js'
 import { translateText, LIVE_LANGUAGES } from '../services/translation.js'
 
-// Services IA (OpenRouter) : voix, résumé, transcription et traduction.
+// Services IA (OpenRouter, Deepgram) : voix, résumé, transcription et traduction.
 
 const router = Router()
 const audioUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } })
@@ -39,16 +39,16 @@ router.post('/lylo-talk/summary', async (req: Request, res: Response) => {
     .catch(fail(res, 'Résumé', "Le résumé n'a pas pu être généré, réessaie dans un instant"))
 })
 
-// Transcription d'un morceau d'audio (WAV) par Fish Audio.
+// Transcription d'un morceau d'audio (WAV) : Deepgram, ou Fish en secours.
 router.post('/lylo-talk/transcribe', audioUpload.single('audio'), async (req: Request, res: Response) => {
   if (!req.file) {
     res.status(400).json({ error: 'Audio manquant' })
     return
   }
   const language = LIVE_LANGUAGES[req.body.language] ? req.body.language : 'fr'
-  await transcribeWithFish(req.file.buffer, language)
+  await transcribe(req.file.buffer, language)
     .then((segments) => { res.json({ segments }) })
-    .catch(fail(res, 'Transcription Fish Audio', 'La transcription en ligne a échoué'))
+    .catch(fail(res, 'Transcription', 'La transcription en ligne a échoué'))
 })
 
 // Traduction de texte.
